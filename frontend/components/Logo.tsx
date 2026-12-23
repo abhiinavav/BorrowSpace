@@ -1,31 +1,27 @@
-// BorrowSpace mark: an "S" whose two end nodes are the lender and the borrower, passing an item through a shared space.
 export function LogoMark({ size = 32 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="bsg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6366f1" />
-          <stop offset="1" stopColor="#06b6d4" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#bsg)" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+    >
+      <rect width="32" height="32" rx="9" fill="#c7ff4d" />
+
       <path
         d="M22 9.5h-7.5a4.5 4.5 0 0 0 0 9h3a4.5 4.5 0 0 1 0 9H10"
         fill="none"
-        stroke="#fff"
+        stroke="#090a08"
         strokeWidth="2.6"
         strokeLinecap="round"
       />
-      <circle cx="22" cy="9.5" r="2.3" fill="#fff" />
-      <circle cx="10" cy="27.5" r="2.3" fill="#fff" />
+
+      <circle cx="22" cy="9.5" r="2.3" fill="#090a08" />
+      <circle cx="10" cy="27.5" r="2.3" fill="#090a08" />
     </svg>
   );
 }
+
 export default function Logo() {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <LogoMark size={28} />
-      <span className="font-bold tracking-tight">BorrowSpace</span>
-    </span>
-  );
+  return <LogoMark size={32} />;
 }
