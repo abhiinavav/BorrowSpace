@@ -5,5 +5,13 @@ import { protect } from "../middleware/authMiddleware.js";
 import { createReview } from "../controllers/reviewController.js";
 
 const router = Router();
-router.post("/:id/review", protect, validate(body("rating").isInt({ min: 1, max: 5 }).toInt(), body("text").isString().trim().isLength({ min: 3, max: 500 })), createReview);
+router.post(
+  "/:id/review",
+  protect,
+  validate(
+    body("rating").isInt({ min: 1, max: 5 }).toInt(),
+    body("text").isString().trim().isLength({ min: 3, max: 500 }),
+  ),
+  createReview,
+);
 export default router;

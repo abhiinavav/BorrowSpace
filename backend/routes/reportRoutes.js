@@ -7,7 +7,15 @@ import * as c from "../controllers/reportController.js";
 
 const router = Router();
 router.use(protect);
-router.post("/", validate(body("targetType").isIn(["listing", "user", "request"]), body("target").isMongoId(),
-  body("category").isIn(categories), body("description").isString().trim().isLength({ min: 10, max: 1000 })), c.createReport);
+router.post(
+  "/",
+  validate(
+    body("targetType").isIn(["listing", "user", "request"]),
+    body("target").isMongoId(),
+    body("category").isIn(categories),
+    body("description").isString().trim().isLength({ min: 10, max: 1000 }),
+  ),
+  c.createReport,
+);
 router.get("/mine", c.myReports);
 export default router;

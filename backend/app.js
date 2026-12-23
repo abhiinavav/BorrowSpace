@@ -20,13 +20,30 @@ import reviewRoutes from "./routes/reviewRoutes.js";
 
 const app = express();
 // Allowed frontend origins; never a wildcard, because cookies are sent.
-const origins = (process.env.CLIENT_URL || "http://localhost:3000").split(",").map((o) => new URL(o.trim()).origin);
+const origins = (process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((o) => new URL(o.trim()).origin);
 
 app.set("trust proxy", 1);
-app.use(helmet(), cors({ origin: origins, credentials: true }), express.json({ limit: "20kb" }), express.urlencoded({ extended: false, limit: "20kb" }), cookieParser());
-app.get("/health", (_req, res) => { res.json({ ok: true }); });
+app.use(
+  helmet(),
+  cors({ origin: origins, credentials: true }),
+  express.json({ limit: "20kb" }),
+  express.urlencoded({ extended: false, limit: "20kb" }),
+  cookieParser(),
+);
+app.get("/health", (_req, res) => {
+  res.json({ ok: true });
+});
 // CSRF guard: a custom header forces a CORS preflight, which only allowed origins pass.
-app.use((req, _res, next) => next(!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.get("x-requested-with") !== "borrowspace" ? new HttpError(403, "Forbidden") : undefined));
+app.use((req, _res, next) =>
+  next(
+    !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+      req.get("x-requested-with") !== "borrowspace"
+      ? new HttpError(403, "Forbidden")
+      : undefined,
+  ),
+);
 app.use("/api/auth", authRoutes);
 app.use("/api/listings", listingRoutes);
 app.use("/api/requests", borrowRoutes, transactionRoutes, reviewRoutes);

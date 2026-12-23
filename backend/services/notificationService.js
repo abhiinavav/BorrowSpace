@@ -6,5 +6,7 @@ export async function notify(user, type, text, link = "/dashboard") {
   try {
     const n = await Notification.create({ user, type, text, link });
     emitTo(String(user), "notification", n);
-  } catch (e) { console.error("notify failed:", e.message); }
+  } catch (e) {
+    console.error("notify failed:", e.message);
+  }
 }

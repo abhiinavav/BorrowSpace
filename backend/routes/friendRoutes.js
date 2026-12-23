@@ -8,9 +8,17 @@ import * as c from "../controllers/friendController.js";
 const router = Router();
 router.use(protect);
 // Per signed-in user, so one account can't spam requests.
-const spam = rateLimit({ windowMs: 60 * 60_000, limit: Number(process.env.FRIEND_REQUEST_LIMIT) || 20, keyGenerator: (_req, res) => res.locals.uid,
-  message: { error: "Too many friend requests. Try again later" } });
-router.get("/", validate(query("page").optional().isInt({ min: 1 }).toInt()), c.list);
+const spam = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: Number(process.env.FRIEND_REQUEST_LIMIT) || 20,
+  keyGenerator: (_req, res) => res.locals.uid,
+  message: { error: "Too many friend requests. Try again later" },
+});
+router.get(
+  "/",
+  validate(query("page").optional().isInt({ min: 1 }).toInt()),
+  c.list,
+);
 router.get("/requests", c.requests);
 router.post("/:userId", spam, validate(param("userId").isMongoId()), c.send);
 router.patch("/:id/accept", validate(param("id").isMongoId()), c.accept);

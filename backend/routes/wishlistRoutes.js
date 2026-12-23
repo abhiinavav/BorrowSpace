@@ -8,5 +8,9 @@ const router = Router();
 router.use(protect);
 router.get("/", c.list);
 router.post("/:listingId", validate(param("listingId").isMongoId()), c.add);
-router.delete("/:listingId", validate(param("listingId").isMongoId()), c.remove);
+router.delete(
+  "/:listingId",
+  validate(param("listingId").isMongoId()),
+  c.remove,
+);
 export default router;
