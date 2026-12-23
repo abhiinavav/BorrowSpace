@@ -1,0 +1,50 @@
+import { chromium } from "playwright-core";
+import sp from "@sparticuz/chromium";
+const base = "http://localhost:3000", rnd = Math.random().toString(36).slice(2, 7);
+const browser = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args, headless: true });
+const mk = async (viewport) => { const p = await (await browser.newContext(viewport && { viewport })).newPage(); p.setDefaultTimeout(15000); return p; };
+const [A, B] = [await mk(), await mk()];
+const U = (k) => ({ name: `${k} ${rnd}`, email: `${k.toLowerCase()}${rnd}@t.dev` }), ua = U("Ada"), ub = U("Ben"), uname = `ben_${rnd}`;
+let n = 0, cur = A;
+const ok = (s) => console.log(`PASS ${++n}. ${s}`);
+const api = async (path, method = "GET", body, token) => { const r = await fetch(base + "/api" + path, { method, body: body && JSON.stringify(body), headers: { "content-type": "application/json", "x-requested-with": "borrowspace", ...(token && { authorization: `Bearer ${token}` }) } }); return { status: r.status, json: await r.json().catch(() => null) }; };
+const login = async (u) => (await api("/auth/login", "POST", { email: u.email, password: "password123" })).json.accessToken;
+async function register(p, u) {
+  cur = p; await p.goto(base + "/auth"); await p.getByRole("button", { name: "I'm new here" }).click();
+  await p.getByLabel("Full name").fill(u.name); await p.getByLabel("Neighbourhood or college").fill("Thrissur"); await p.getByLabel("Email").fill(u.email);
+  await p.getByLabel("Password", { exact: true }).fill("password123"); await p.getByLabel("Confirm password").fill("password123");
+  await p.getByLabel("I accept the terms of use").check(); await p.getByRole("button", { name: "Create account" }).click();
+  await p.getByRole("heading", { name: `Hello, ${u.name}` }).waitFor();
+}
+const msg = (p, t) => p.locator("li[title]", { hasText: t });
+try {
+  await register(A, ua); await register(B, ub); ok("registered two users in separate sessions");
+  cur = B; await B.goto(base + "/profile"); await B.getByLabel("Username").fill(uname); await B.getByLabel("Bio").fill("I lend camping gear");
+  await B.getByRole("button", { name: "Save profile" }).click(); await B.getByText("Profile saved").waitFor(); ok("Ben edited his profile (username and bio)");
+  await B.goto(base + "/messages"); await B.getByText("Live", { exact: true }).waitFor();
+  cur = A; await A.goto(base + "/messages"); await A.getByLabel("Search people").fill(uname);
+  await A.getByRole("button", { name: new RegExp(ub.name) }).click();
+  for (const t of [`@${uname}`, "I lend camping gear", "No reviews yet", "Items lent", "Items borrowed", "Completed exchanges", "Member since", "Thrissur", "Not friends yet"]) await A.getByText(t).first().waitFor();
+  ok("searching by username opens a profile with name, username, area, bio, rating, stats and member-since");
+  await A.getByRole("button", { name: "Add friend" }).click(); await A.getByText("Friend request sent").waitFor(); await A.getByRole("button", { name: "Cancel request" }).waitFor(); ok("Ada sent a friend request; the button became Cancel request");
+  cur = B; await B.getByRole("tab", { name: /Requests \(1\)/ }).click(); await B.getByRole("button", { name: new RegExp(ua.name) }).waitFor(); ok("Ben saw the request live, with no reload");
+  await B.getByRole("button", { name: "Accept", exact: true }).click(); await B.getByRole("tab", { name: "Friends" }).click(); await B.getByRole("button", { name: new RegExp(ua.name) }).waitFor(); ok("Ben accepted; Ada is in his Friends tab");
+  cur = A; await A.getByRole("tab", { name: "Friends" }).click(); await A.getByRole("button", { name: new RegExp(ub.name) }).waitFor(); ok("Ada's Friends tab updated live in her other session");
+  await A.getByRole("button", { name: "Message", exact: true }).first().click(); await A.getByLabel("Message", { exact: true }).fill("hello friend"); await A.getByRole("button", { name: "Send" }).click(); await msg(A, "hello friend").waitFor(); ok("Ada started a conversation from her friends list");
+  cur = B; await B.getByRole("tab", { name: "Messages" }).click(); await B.getByRole("button", { name: new RegExp(ua.name) }).click(); await msg(B, "hello friend").waitFor(); ok("Ben received it");
+  cur = A; await A.getByRole("button", { name: `Open ${ub.name}'s profile` }).click(); await A.getByText("You are friends").waitFor();
+  await A.getByText("Report user").click(); await A.getByLabel("Reason").fill("Testing the report form for a user"); await A.getByRole("button", { name: "Send report" }).click(); await A.getByText("Report sent").waitFor(); ok("Ada reported a user from the profile");
+  await A.getByRole("button", { name: "Remove friend" }).click(); await A.getByText("Not friends yet").waitFor(); await A.getByRole("button", { name: "Add friend" }).waitFor(); ok("removing a friend flips the profile back to Add friend");
+  await A.getByRole("button", { name: "Message", exact: true }).first().click(); await msg(A, "hello friend").waitFor(); ok("the conversation survived the removal");
+  cur = B; await B.getByRole("tab", { name: "Friends" }).click(); await B.getByText("No friends yet").waitFor(); ok("Ben's friend list updated live after the removal");
+  const [ta, tb] = [await login(ua), await login(ub)], bId = (await api("/auth/me", "GET", null, tb)).json._id;
+  const text = async (t) => (await api("/notifications", "GET", null, t)).json.items.map((i) => i.text).join(" | ");
+  if (!/sent you a friend request/.test(await text(tb)) || !/accepted your friend request/.test(await text(ta))) throw new Error("friend notifications missing"); ok("both people got friend notifications");
+  cur = A; await A.goto(`${base}/profile/${bId}`); await A.getByText("Not friends yet").waitFor(); await A.getByRole("button", { name: "Add friend" }).waitFor();
+  await A.goto(`${base}/profile/000000000000000000000000`); await A.getByRole("alert").getByText("User not found").waitFor(); ok("public profile page shows friendship status; unknown users show an error");
+  const M = await mk({ width: 375, height: 700 }); cur = M; await M.goto(base + "/auth"); await M.getByLabel("Email").fill(ua.email); await M.getByLabel("Password", { exact: true }).fill("password123");
+  await M.getByRole("button", { name: "Sign in" }).click(); await M.waitForURL(/dashboard/); await M.goto(base + "/messages"); await M.getByRole("button", { name: new RegExp(ub.name) }).click();
+  await M.getByRole("button", { name: "Back" }).waitFor(); if (await M.getByLabel("Search people").isVisible()) throw new Error("list should be hidden on mobile"); await M.getByRole("button", { name: "Back" }).click(); await M.getByLabel("Search people").waitFor(); ok("mobile layout (375px): conversation opens full screen and Back returns to the list");
+  console.log(`\nALL ${n} CHECKS PASSED`);
+} catch (e) { console.log(`FAIL after ${n} passed: ${e.message.split("\n")[0]}`); await cur.screenshot({ path: "/tmp/bt/fail.png" }); process.exitCode = 1; }
+await browser.close();
